@@ -1,1 +1,6 @@
-const C="ioa-v1"; const F=["./index.html","./studio.html","./manifest.webmanifest","./icon-192.png","./icon-512.png"]; self.addEventListener("install",e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F)))); self.addEventListener("activate",e=>e.waitUntil(self.clients.claim())); self.addEventListener("fetch",e=>{if(e.request.method!=="GET"||e.request.headers.has("range"))return;e.respondWith(fetch(e.request).catch(()=>caches.match(e.request).then(r=>r||Response.error())))});
+// Never cache pages, authorization responses or video.
+self.addEventListener("install",event=>event.waitUntil(self.skipWaiting()));
+self.addEventListener("activate",event=>event.waitUntil((async()=>{
+ for(const key of await caches.keys())if(key.startsWith("ioa-"))await caches.delete(key);
+ await self.clients.claim();
+})()));
