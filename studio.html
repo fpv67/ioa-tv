@@ -11,7 +11,7 @@
 <label for="file">Новая запись (MP4, до 10 МБ и 120 секунд)</label><input id="file" type="file" accept=".mp4,video/mp4"><video id="preview" controls playsinline hidden></video>
 <div id="processing" hidden><canvas id="logoCanvas" aria-label="Обработка видео с логотипом"></canvas><progress id="progress" max="100" value="0"></progress><p id="progressText"></p></div>
 <button class="primary" id="prepare" type="button">Встроить логотип в видео</button><button id="cancel" type="button" hidden>Отменить обработку</button>
-<p id="preparedState">Логотип будет записан непосредственно в кадры нового файла, а не наложен плеером.</p><a id="download" download="ioa-broadcast.mp4" hidden>Сохранить готовое видео</a>
+<p id="preparedState">Большой логотип будет встроен в каждый кадр и закреплён у верхнего и правого краёв видео.</p><a id="download" download="ioa-broadcast.mp4" hidden>Сохранить готовое видео</a>
 <button class="primary" id="upload" type="button" disabled>Опубликовать готовую запись</button><small>Запись будет циклически воспроизводиться на выбранном канале. Прежние файлы остаются в закрытом хранилище. Это не прямая трансляция.</small>
 </section><section><h2>Телепрограмма</h2><label for="program">Расписание выбранного канала</label><textarea id="program" maxlength="2000" placeholder="12:00 — Семейные новости"></textarea><button id="save" class="primary" type="button">Сохранить телепрограмму</button><small>Общий текст расписания для всех одобренных зрителей. Автоматическое переключение передач по расписанию ещё не подключено.</small></section>
 <section><div class="row"><h2 style="margin:0;flex:1">Устройства и заявки</h2><button id="refresh" type="button">Обновить</button></div><p>Перед одобрением лично сверь код заявки с кодом на экране члена семьи. Имя само по себе не подтверждает личность.</p><div id="devices"></div></section>
@@ -23,7 +23,7 @@ let busy=false,authorized=false,channels=[],previewUrl=null,prepared=null,prepar
 const statuses={pending:"Ожидает",approved:"Одобрено",blocked:"Заблокировано"};
 function notice(text,good=false){$("notice").textContent=text;$("notice").className=good?"ok":"bad"}
 function lock(text){authorized=false;$("panel").hidden=true;$("gate").hidden=false;$("gateMsg").textContent=text;channels=[];$("devices").replaceChildren();$("program").value="";$("current").textContent="";$("file").value="";clearPreview()}
-function resetPrepared(){prepared=null;preparedChannel=null;$("download").hidden=true;$("download").removeAttribute("href");$("upload").disabled=true;$("preparedState").textContent="Логотип будет записан непосредственно в кадры нового файла, а не наложен плеером."}
+function resetPrepared(){prepared=null;preparedChannel=null;$("download").hidden=true;$("download").removeAttribute("href");$("upload").disabled=true;$("preparedState").textContent="Большой логотип будет встроен в каждый кадр и закреплён у верхнего и правого краёв видео."}
 function clearPreview(){resetPrepared();if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=null;$("preview").pause();$("preview").removeAttribute("src");$("preview").load();$("preview").hidden=true}
 async function request(action,body=null,channel=null){
  if(!token)throw Error("Открой студию в том же браузере, где одобрен доступ.");
@@ -50,10 +50,14 @@ const logoStyles={
 };
 function drawBrand(ctx,w,h,channel){
  const [left,right,color]=logoStyles[channel];
- const unit=Math.min(w/1280,h/720),height=Math.max(10,Math.round(46*unit)),font=Math.max(7,Math.round(height*.63)),pad=Math.max(2,Math.round(height*.26)),margin=Math.max(3,Math.round(26*unit));
- ctx.save();ctx.font="bold "+font+"px Arial, sans-serif";ctx.textBaseline="middle";
- const a=Math.ceil(ctx.measureText(left).width)+pad*2,b=Math.ceil(ctx.measureText(right).width)+pad*2,x=w-margin-a-b,y=margin;
- ctx.globalAlpha=.93;
+ ctx.save();ctx.textBaseline="middle";ctx.textAlign="left";
+ let height=Math.max(10,Math.round(h*.125));
+ let font,pad,a,b;
+ function measure(){font=Math.max(6,Math.round(height*.65));pad=Math.max(2,Math.round(height*.27));ctx.font="900 "+font+"px Arial, sans-serif";a=Math.ceil(ctx.measureText(left).width)+pad*2;b=Math.ceil(ctx.measureText(right).width)+pad*2}
+ measure();const maxWidth=Math.floor(w*.52);
+ while(a+b>maxWidth&&height>10){height--;measure()}
+ const x=w-a-b,y=0;
+ ctx.globalAlpha=1;
  const blue=ctx.createLinearGradient(0,y,0,y+height);blue.addColorStop(0,"#278fe8");blue.addColorStop(1,"#064092");
  ctx.fillStyle=blue;ctx.fillRect(x,y,a,height);ctx.fillStyle=color;ctx.fillRect(x+a,y,b,height);
  ctx.fillStyle="#fff";ctx.fillText(left,x+pad,y+height/2);ctx.fillText(right,x+a+pad,y+height/2);ctx.restore();
