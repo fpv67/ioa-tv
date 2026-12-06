@@ -11,7 +11,7 @@
 <label for="file">Новая запись (MP4, до 10 МБ и 120 секунд)</label><input id="file" type="file" accept=".mp4,video/mp4"><video id="preview" controls playsinline hidden></video>
 <div id="processing" hidden><canvas id="logoCanvas" aria-label="Обработка видео с логотипом"></canvas><progress id="progress" max="100" value="0"></progress><p id="progressText"></p></div>
 <button class="primary" id="prepare" type="button">Встроить логотип в видео</button><button id="cancel" type="button" hidden>Отменить обработку</button>
-<p id="preparedState">Большой логотип будет встроен в каждый кадр и закреплён у верхнего и правого краёв видео.</p><a id="download" download="ioa-broadcast.mp4" hidden>Сохранить готовое видео</a>
+<p id="preparedState">Готовый эфир: кадр 16:9, логотип шириной 18% с отступом сверху и справа. Вертикальные ролики — по центру, без обрезки.</p><a id="download" download="ioa-broadcast.mp4" hidden>Сохранить готовое видео</a>
 <button class="primary" id="upload" type="button" disabled>Опубликовать готовую запись</button><small>Запись будет циклически воспроизводиться на выбранном канале. Прежние файлы остаются в закрытом хранилище. Это не прямая трансляция.</small>
 </section><section><h2>Телепрограмма</h2><label for="program">Расписание выбранного канала</label><textarea id="program" maxlength="2000" placeholder="12:00 — Семейные новости"></textarea><button id="save" class="primary" type="button">Сохранить телепрограмму</button><small>Общий текст расписания для всех одобренных зрителей. Автоматическое переключение передач по расписанию ещё не подключено.</small></section>
 <section><div class="row"><h2 style="margin:0;flex:1">Устройства и заявки</h2><button id="refresh" type="button">Обновить</button></div><p>Перед одобрением лично сверь код заявки с кодом на экране члена семьи. Имя само по себе не подтверждает личность.</p><div id="devices"></div></section>
@@ -23,7 +23,7 @@ let busy=false,authorized=false,channels=[],previewUrl=null,prepared=null,prepar
 const statuses={pending:"Ожидает",approved:"Одобрено",blocked:"Заблокировано"};
 function notice(text,good=false){$("notice").textContent=text;$("notice").className=good?"ok":"bad"}
 function lock(text){authorized=false;$("panel").hidden=true;$("gate").hidden=false;$("gateMsg").textContent=text;channels=[];$("devices").replaceChildren();$("program").value="";$("current").textContent="";$("file").value="";clearPreview()}
-function resetPrepared(){prepared=null;preparedChannel=null;$("download").hidden=true;$("download").removeAttribute("href");$("upload").disabled=true;$("preparedState").textContent="Большой логотип будет встроен в каждый кадр и закреплён у верхнего и правого краёв видео."}
+function resetPrepared(){prepared=null;preparedChannel=null;$("download").hidden=true;$("download").removeAttribute("href");$("upload").disabled=true;$("preparedState").textContent="Готовый эфир: кадр 16:9, логотип шириной 18% с отступом сверху и справа. Вертикальные ролики — по центру, без обрезки."}
 function clearPreview(){resetPrepared();if(previewUrl)URL.revokeObjectURL(previewUrl);previewUrl=null;$("preview").pause();$("preview").removeAttribute("src");$("preview").load();$("preview").hidden=true}
 async function request(action,body=null,channel=null){
  if(!token)throw Error("Открой студию в том же браузере, где одобрен доступ.");
@@ -50,17 +50,23 @@ const logoStyles={
 };
 function drawBrand(ctx,w,h,channel){
  const [left,right,color]=logoStyles[channel];
- ctx.save();ctx.textBaseline="middle";ctx.textAlign="left";
- let height=Math.max(10,Math.round(h*.125));
- let font,pad,a,b;
- function measure(){font=Math.max(6,Math.round(height*.65));pad=Math.max(2,Math.round(height*.27));ctx.font="900 "+font+"px Arial, sans-serif";a=Math.ceil(ctx.measureText(left).width)+pad*2;b=Math.ceil(ctx.measureText(right).width)+pad*2}
- measure();const maxWidth=Math.floor(w*.52);
- while(a+b>maxWidth&&height>10){height--;measure()}
- const x=w-a-b,y=0;
- ctx.globalAlpha=1;
+ const width=Math.round(w*.18),height=Math.round(h*.09);
+ const x=w-Math.round(w*.025)-width,y=Math.round(h*.035);
+ const pad=Math.round(height*.16);
+ ctx.save();ctx.globalAlpha=1;ctx.textBaseline="middle";ctx.textAlign="center";
+ let font=Math.round(height*.60);
+ function measure(){ctx.font="900 "+font+"px Arial, sans-serif";return [ctx.measureText(left).width,ctx.measureText(right).width]}
+ let [l,r]=measure();
+ while(l+r+pad*4>width&&font>8){font--;[l,r]=measure()}
+ const split=Math.round((width-pad*4)*l/(l+r)+pad*2);
  const blue=ctx.createLinearGradient(0,y,0,y+height);blue.addColorStop(0,"#278fe8");blue.addColorStop(1,"#064092");
- ctx.fillStyle=blue;ctx.fillRect(x,y,a,height);ctx.fillStyle=color;ctx.fillRect(x+a,y,b,height);
- ctx.fillStyle="#fff";ctx.fillText(left,x+pad,y+height/2);ctx.fillText(right,x+a+pad,y+height/2);ctx.restore();
+ ctx.fillStyle=blue;ctx.fillRect(x,y,split,height);ctx.fillStyle=color;ctx.fillRect(x+split,y,width-split,height);
+ ctx.fillStyle="#fff";ctx.fillText(left,x+split/2,y+height/2);ctx.fillText(right,x+split+(width-split)/2,y+height/2);ctx.restore();
+}
+function frameRect(w,h,sourceW,sourceH){
+ const scale=Math.min(w/sourceW,h/sourceH);
+ const dw=Math.min(w,Math.round(sourceW*scale)),dh=Math.min(h,Math.round(sourceH*scale));
+ return [Math.floor((w-dw)/2),Math.floor((h-dh)/2),dw,dh];
 }
 function awaitMedia(el,event,timeout=12000){
  return new Promise((resolve,reject)=>{
@@ -84,9 +90,9 @@ async function embedLogo(file,channel){
   if(failed)throw failed;
   const duration=video.duration;if(!Number.isFinite(duration)||duration<=0||duration>120)throw Error("Выбери видео продолжительностью до 120 секунд.");
   if(!video.videoWidth||!video.videoHeight)throw Error("В файле нет видеодорожки.");
-  const scale=Math.min(1,1280/video.videoWidth,720/video.videoHeight);canvas.width=Math.max(2,2*Math.floor(video.videoWidth*scale/2));canvas.height=Math.max(2,2*Math.floor(video.videoHeight*scale/2));
+  canvas.width=1280;canvas.height=720;
   const w=canvas.width,h=canvas.height;
-  const paint=()=>{ctx.drawImage(video,0,0,w,h);drawBrand(ctx,w,h,channel)};
+  const paint=()=>{ctx.fillStyle="#000";ctx.fillRect(0,0,w,h);ctx.drawImage(video,...frameRect(w,h,video.videoWidth,video.videoHeight));drawBrand(ctx,w,h,channel)};
   paint();$("processing").hidden=false;$("progress").value=0;
   const audio=ac.createMediaElementSource(video),dest=ac.createMediaStreamDestination();audio.connect(dest);
   stream=canvas.captureStream(30);for(const track of dest.stream.getAudioTracks())stream.addTrack(track);
@@ -134,11 +140,12 @@ $("prepare").onclick=()=>{
   const result=await embedLogo(f,channel);
   const pv=$("preview");previewUrl=URL.createObjectURL(result.blob);pv.src=previewUrl;pv.hidden=false;
   try{if(pv.readyState<1)await awaitMedia(pv,"loadedmetadata");
+   if(pv.videoWidth!==1280||pv.videoHeight!==720)throw Error("Не удалось получить телевизионный кадр 16:9. Публикация остановлена.");
    if(!Number.isFinite(pv.duration)||pv.duration<=0||Math.abs(pv.duration-result.duration)>Math.max(1.5,result.duration*.06))throw Error("Не удалось подтвердить длительность готового MP4. Публикация остановлена.");
   }catch(e){clearPreview();throw e}
   prepared=result.blob;preparedChannel=channel;
   $("download").href=previewUrl;$("download").download=channel.replace(".mp4","-logo.mp4");$("download").hidden=false;
-  $("preparedState").textContent="Готовый MP4 с логотипом: "+(prepared.size/1024/1024).toFixed(2)+" МБ. Проверь изображение и звук, затем опубликуй.";
+  $("preparedState").textContent="Готовый MP4 • 1280×720 • 16:9 • с логотипом: "+(prepared.size/1024/1024).toFixed(2)+" МБ. Проверь изображение и звук, затем опубликуй.";
   notice("Логотип встроен в видео. Проверь готовую запись.",true);
  });
 };
