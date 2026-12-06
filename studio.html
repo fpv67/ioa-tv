@@ -50,7 +50,7 @@ const logoStyles={
 };
 function drawBrand(ctx,w,h,channel){
  const [left,right,color]=logoStyles[channel];
- const unit=Math.max(1,Math.min(w/1280,h/720)),height=Math.max(20,Math.round(46*unit)),font=Math.max(12,Math.round(height*.63)),pad=Math.max(5,Math.round(height*.26)),margin=Math.max(8,Math.round(26*unit));
+ const unit=Math.min(w/1280,h/720),height=Math.max(10,Math.round(46*unit)),font=Math.max(7,Math.round(height*.63)),pad=Math.max(2,Math.round(height*.26)),margin=Math.max(3,Math.round(26*unit));
  ctx.save();ctx.font="bold "+font+"px Arial, sans-serif";ctx.textBaseline="middle";
  const a=Math.ceil(ctx.measureText(left).width)+pad*2,b=Math.ceil(ctx.measureText(right).width)+pad*2,x=w-margin-a-b,y=margin;
  ctx.globalAlpha=.93;
@@ -106,7 +106,7 @@ async function embedLogo(file,channel){
    animation=requestAnimationFrame(tick);
   };
   watchdog=setInterval(()=>{if(!stopping&&performance.now()-lastMove>8000)abort("Воспроизведение остановилось. Попробуй ещё раз.")},1000);
-  video.onended=()=>{stopping=true;paint();if(rec.state!=="inactive")rec.stop()};
+  video.onended=()=>{stopping=true;try{paint()}catch{abort("Ошибка последнего кадра.");return}if(rec.state!=="inactive")rec.stop()};
   video.onerror=()=>abort("Ошибка исходного видео.");
   rec.start(500);try{await video.play()}catch{abort("Браузер заблокировал воспроизведение. Попробуй снова.")}if(!failed)tick();
   const blob=await recorded;if(!video.ended||blob.size<12||blob.size>10*1024*1024)throw Error("Запись не завершилась корректно.");
