@@ -1,0 +1,51 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>ИОА ТВ • HLS</title><style>*{box-sizing:border-box}body{background:#091222;color:white;font:16px Arial,sans-serif;margin:0}main{max-width:850px;margin:auto;padding:20px}header{display:flex;gap:16px;align-items:center}header img{width:120px;max-width:35%}h1{font-size:24px}h2{font-size:20px}section{background:#142238;padding:16px;border-radius:12px;margin:16px 0}p,small{color:#b4c5de;line-height:1.5}button,select,input{font:inherit;background:#20334e;color:white;border:1px solid #456080;border-radius:9px;padding:12px;margin:6px 0;max-width:100%}select,input,button.primary{width:100%}button.primary{background:#1261bf}button:disabled{opacity:.5}a{color:#8cbfff}#screen{aspect-ratio:16/9;background:#000;overflow:hidden;border-radius:10px}#screen:fullscreen{width:100%;height:100%;aspect-ratio:auto;border-radius:0}video{width:100%;height:100%;object-fit:contain;pointer-events:none}progress{width:100%}[hidden]{display:none!important}.ok{color:#7ce5a4}.bad{color:#ffaca4}</style></head><body><main><header><img src="logo.png" alt="ИОА ТВ"><h1>ИОА ТВ • HLS</h1></header><p>Экспериментальный закрытый поток. Старый сайт пока работает отдельно.</p><label for="channel">Канал</label><select id="channel"><option value="ioa-1">ИОА 1</option><option value="ioa-24">ИОА 24</option><option value="ioa-sport">ИОА СПОРТ</option><option value="kotovo-tv">КОТОВО ТВ</option></select><div id="screen"><video id="v" autoplay muted playsinline disablepictureinpicture disableremoteplayback></video></div><button id="connect">Подключиться</button> <button id="sound">Включить звук</button> <button id="full">На весь экран</button><p id="status" role="status">Проверка доступа…</p><section id="studio" hidden><h2>Опубликовать тестовую запись</h2><p>Выбери MP4, уже обработанный в обычной студии с логотипом. Первый тест: 8–60 секунд, до 10 МБ. Не выбирай личные записи, пока мы не проверили защиту нового потока.</p><input id="file" type="file" accept=".mp4,video/mp4"><button class="primary" id="publish">Подготовить и запустить HLS</button><progress id="progress" max="100" value="0" hidden></progress><p id="result" role="status"></p><small>Видеофайл преобразуется на телефоне. Оставь страницу открытой. При новой публикации старый поток переключается на новый. Старые файлы пока остаются в хранилище.</small></section><p><a href="./">Обычные телеканалы</a> · <a href="studio.html">Обычная студия</a></p></main>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1.6.19/dist/hls.min.js" crossorigin="anonymous"></script><script>
+const $=id=>document.getElementById(id),v=$("v"),base="https://agieintrzlcsbfatesoa.supabase.co",endpoint=base+"/functions/v1/ioa-hls",key="sb_publishable_450UwCTaOSLivHHc3jSr1A_YAXRexwF";
+let token=null;try{token=localStorage.getItem("ioa-device")}catch{}
+let h=null,batch=null,generation=0,polling=false,uploading=false,ffmpeg=null;
+const headers=()=>({apikey:key,"x-ioa-device":token||""});
+function urlFor(action,channel,batch){const u=new URL(endpoint);u.searchParams.set("action",action);u.searchParams.set("channel",channel);if(batch)u.searchParams.set("batch",batch);return u.href}
+function state(message,good=false){$("status").textContent=message;$("status").className=good?"ok":""}
+function result(message,good=false){$("result").textContent=message;$("result").className=good?"ok":"bad"}
+function stop(){if(h){h.destroy();h=null}v.pause();v.removeAttribute("src");v.load();batch=null}
+function startPlayer(channel,id,g){
+ if(g!==generation)return;
+ stop();batch=id;
+ if(!window.Hls||!Hls.isSupported()){state("Для закрытого HLS нужен браузер с Media Source, например актуальный Chrome. Обычный плеер остаётся доступен.");return}
+ const source=urlFor("playlist",channel,id);
+ h=new Hls({liveSyncDurationCount:2,liveMaxLatencyDurationCount:5,maxLiveSyncPlaybackRate:1.1,backBufferLength:0,xhrSetup(xhr,url){const u=new URL(url);if(u.origin===base&&u.pathname==="/functions/v1/ioa-hls"){xhr.setRequestHeader("apikey",key);xhr.setRequestHeader("x-ioa-device",token)}}});
+ const instance=h;
+ h.on(Hls.Events.MANIFEST_PARSED,()=>v.play().catch(()=>state("Нажми «Подключиться».")));
+ h.on(Hls.Events.ERROR,(_,d)=>{if(d.fatal&&h===instance){stop();state("Эфир ещё запускается или соединение прервано. Повторяем подключение…")}});
+ h.loadSource(source);h.attachMedia(v);
+}
+async function poll(force=false){
+ if(!token){state("Сначала получи доступ в обычном ИОА ТВ.");return}
+ if(polling&&!force)return;polling=true;const g=generation,channel=$("channel").value;
+ try{const r=await fetch(urlFor("state",channel),{headers:headers(),cache:"no-store",signal:AbortSignal.timeout(12000)});if(g!==generation)return;
+ if(r.status===403){stop();$("studio").hidden=true;state("Доступ не одобрен.");return}
+ if(r.status===404){stop();state("На этом канале ещё нет HLS-передач.");return}
+ if(!r.ok)throw Error("HTTP "+r.status);
+ const d=await r.json();if(g!==generation)return;if(d.batch!==batch||!h)startPlayer(channel,d.batch,g);
+ }catch(e){if(g===generation){stop();state("Не удалось проверить эфир: "+e.message)}}finally{polling=false}
+}
+async function checkAdmin(){if(!token)return;try{const r=await fetch(base+"/functions/v1/ioa-studio?action=list",{method:"POST",headers:{...headers(),"Content-Type":"application/json"},body:"{}",cache:"no-store",signal:AbortSignal.timeout(12000)});$("studio").hidden=!r.ok}catch{$("studio").hidden=true}}
+function parseList(text){const lines=text.split(/\r?\n/);const ds=[],names=[];let next=null;for(const line of lines){if(line.startsWith("#EXTINF:")){next=Number(line.slice(8).split(",")[0])}else if(line&& !line.startsWith("#")&&next!==null){if(!/^seg[0-9]{3}\.ts$/.test(line)||!Number.isFinite(next)||next<=0||next>6)throw Error("Неожиданный формат сегмента.");ds.push(next);names.push(line);next=null}}if(ds.length<2||ds.length>32||ds.reduce((a,b)=>a+b,0)<8||ds.reduce((a,b)=>a+b,0)>65)throw Error("Запись должна длиться 8–60 секунд.");return {ds,names}}
+async function getEncoder(){if(ffmpeg)return ffmpeg;const {FFmpeg}=await import("https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.15/dist/esm/index.js");const encoder=new FFmpeg();const core="https://cdn.jsdelivr.net/npm/@ffmpeg/core@0.12.10/dist/esm";await encoder.load({classWorkerURL:new URL("hls-encoder-worker.js",location.href).href,coreURL:core+"/ffmpeg-core.js",wasmURL:core+"/ffmpeg-core.wasm"});ffmpeg=encoder;return ffmpeg}
+async function checkFile(file){const p=document.createElement("video"),u=URL.createObjectURL(file);try{await new Promise((resolve,reject)=>{const t=setTimeout(()=>reject(Error("Видео не открывается.")),10000);p.onloadedmetadata=()=>{clearTimeout(t);resolve()};p.onerror=()=>{clearTimeout(t);reject(Error("Видео не читается."))};p.src=u});if(!Number.isFinite(p.duration)||p.duration<8||p.duration>60||p.videoWidth!==1280||p.videoHeight!==720)throw Error("Нужен готовый ролик 1280×720 длительностью 8–60 секунд из обычной студии.");}finally{p.removeAttribute("src");p.load();URL.revokeObjectURL(u)}}
+$("publish").onclick=async()=>{if(uploading)return;const file=$("file").files[0],channel=$("channel").value;if(!file||file.size>10*1024*1024||!file.name.toLowerCase().endsWith(".mp4")){result("Выбери MP4 до 10 МБ.");return}if(!confirm("Запустить новый закрытый HLS-эфир на выбранном канале?"))return;
+ uploading=true;$("publish").disabled=true;$("channel").disabled=true;$("file").disabled=true;$("progress").hidden=false;$("progress").value=0;let encoder;
+ try{await checkFile(file);result("Загрузка видеокодировщика…",true);encoder=await getEncoder();result("Разбиваем видео на фрагменты…",true);
+ const listener=({progress})=>{$("progress").value=Math.max(0,Math.min(90,progress*90))};encoder.on("progress",listener);
+ try{await encoder.writeFile("input.mp4",new Uint8Array(await file.arrayBuffer()));const rc=await encoder.exec(["-i","input.mp4","-map","0:v:0","-map","0:a:0?","-c:v","libx264","-preset","ultrafast","-pix_fmt","yuv420p","-r","25","-g","100","-keyint_min","100","-sc_threshold","0","-b:v","950k","-maxrate","1050k","-bufsize","2100k","-c:a","aac","-b:a","96k","-f","hls","-hls_time","4","-hls_list_size","0","-hls_flags","independent_segments","-hls_segment_filename","seg%03d.ts","stream.m3u8"],180000);if(rc!==0)throw Error("Не удалось преобразовать ролик.");
+ const raw=await encoder.readFile("stream.m3u8"),{ds,names}=parseList(new TextDecoder().decode(raw));const form=new FormData();form.append("durations",JSON.stringify(ds));let bytes=0;
+ for(let i=0;i<names.length;i++){const data=await encoder.readFile(names[i]);bytes+=data.byteLength;form.append("seg"+i,new Blob([data],{type:"video/mp2t"}),names[i])}
+ if(bytes>10*1024*1024)throw Error("После обработки ролик превышает 10 МБ. Выбери более короткий.");
+ result("Загружаем защищённые фрагменты…",true);$("progress").value=92;
+ const r=await fetch(urlFor("publish",channel),{method:"POST",headers:headers(),body:form,cache:"no-store",signal:AbortSignal.timeout(120000)});const d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||"Ошибка публикации");$("progress").value=100;result("Поток опубликован. Начнётся после подготовки первых фрагментов.",true);generation++;stop();await poll(true);
+ }finally{encoder.off("progress",listener)}
+ }catch(e){result(e.message||"Ошибка обработки.")}finally{if(encoder){encoder.terminate();ffmpeg=null}uploading=false;$("publish").disabled=false;$("channel").disabled=false;$("file").disabled=false}
+};
+$("channel").onchange=()=>{generation++;stop();poll(true)};$("connect").onclick=()=>{generation++;stop();poll(true)};$("sound").onclick=()=>{v.muted=!v.muted;$("sound").textContent=v.muted?"Включить звук":"Выключить звук";v.play().catch(()=>{})};$("full").onclick=()=>{if($("screen").requestFullscreen)$("screen").requestFullscreen().catch(()=>{})};v.onplaying=()=>state("● В ЭФИРЕ — закрытый HLS",true);
+poll();checkAdmin();setInterval(()=>poll(),8000);
+</script></body></html>
