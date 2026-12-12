@@ -15,7 +15,7 @@ body.controlEmbed main{max-width:960px;padding:0 2px 8px}body.controlEmbed heade
 <button class="primary" id="upload" type="button" disabled>Опубликовать готовую запись</button><small>Запись будет циклически воспроизводиться на выбранном канале. Прежние файлы остаются в закрытом хранилище. Это не прямая трансляция.</small>
 </section><section><h2>Телепрограмма</h2><label for="program">Расписание выбранного канала</label><textarea id="program" maxlength="2000" placeholder="12:00 — Семейные новости"></textarea><button id="save" class="primary" type="button">Сохранить телепрограмму</button><small>Общий текст расписания для всех одобренных зрителей. Автоматическое переключение передач по расписанию ещё не подключено.</small></section>
 <section><div class="row"><h2 style="margin:0;flex:1">Устройства и заявки</h2><button id="refresh" type="button">Обновить</button></div><p>Перед одобрением лично сверь код заявки с кодом на экране члена семьи. Имя само по себе не подтверждает личность.</p><div id="devices"></div></section>
-</div><p><a href="./">Вернуться к телеканалам</a></p>
+</div><p><a href="control.html">Единая ИОА ТВ STUDIO</a> · <a href="./">Вернуться к телеканалам</a></p>
 </main><script>
 const $=id=>document.getElementById(id),base="https://agieintrzlcsbfatesoa.supabase.co",key="sb_publishable_450UwCTaOSLivHHc3jSr1A_YAXRexwF";
 let token=null;try{token=localStorage.getItem("ioa-device")}catch{}
