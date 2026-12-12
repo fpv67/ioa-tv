@@ -29,11 +29,11 @@ async function tick(){
 }
 $("prepare").onclick=async()=>{if(busy||input)return;busy=true;buttons();channel=$("channel").value;try{
  if(!navigator.mediaDevices?.getUserMedia||!canvas.captureStream||!window.RTCPeerConnection)throw Error("Браузер не поддерживает прямой эфир.");
- input=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:$("facing").value},width:{ideal:1280},height:{ideal:720}},audio:true});video.srcObject=input;await video.play();draw();output=canvas.captureStream(25);for(const t of input.getAudioTracks())output.addTrack(t);
+ input=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:$("facing").value},width:{ideal:1280},height:{ideal:720}},audio:true});if(document.hidden){clearCamera();throw Error("Вернись в студию и снова включи камеру.")}video.srcObject=input;await video.play();if(!input||document.hidden)throw Error("Предпросмотр остановлен.");draw();output=canvas.captureStream(25);for(const t of input.getAudioTracks())output.addTrack(t);
  for(const t of input.getTracks())t.addEventListener("ended",()=>end("Камера или микрофон отключены."));
  status("Предпросмотр готов. Зрители пока ничего не видят.");
  }catch(e){clearCamera();status(e.message||"Не удалось открыть камеру.")}finally{busy=false;buttons()}};
-$("start").onclick=async()=>{if(busy||session||!output)return;if(!confirm("Начать передачу камеры и звука одобренным зрителям?"))return;busy=true;buttons();try{const d=await call("start",channel);session=d.session;lastOK=Date.now();$("flag").textContent="ПРЯМОЙ ЭФИР";$("flag").className="on";watchdog=setInterval(()=>{if(session&&Date.now()-lastOK>15000)end("Связь со студией потеряна. Камера отключена.")},1000);tick()}catch(e){status(e.message)}finally{busy=false;buttons()}};
+$("start").onclick=async()=>{if(busy||session||!output)return;if(!confirm("Начать передачу камеры и звука одобренным зрителям?"))return;busy=true;buttons();try{const ch=channel,d=await call("start",ch);if(!output||document.hidden){await call("stop",ch,{session:d.session}).catch(()=>{});throw Error("Камера отключена. Эфир не запущен.")}session=d.session;lastOK=Date.now();$("flag").textContent="ПРЯМОЙ ЭФИР";$("flag").className="on";watchdog=setInterval(()=>{if(session&&Date.now()-lastOK>15000)end("Связь со студией потеряна. Камера отключена.")},1000);tick()}catch(e){status(e.message)}finally{busy=false;buttons()}};
 $("mic").onclick=()=>{if(!input)return;const tracks=input.getAudioTracks();const enable=!tracks.some(t=>t.enabled);tracks.forEach(t=>t.enabled=enable);$("mic").textContent=enable?"Выключить микрофон":"Включить микрофон"};
 $("stop").onclick=()=>end();
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&input)end("Студия свёрнута. Камера выключена.")});
