@@ -1,0 +1,42 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>ИОА ТВ • Прямой эфир</title><style>*{box-sizing:border-box}body{margin:0;background:#091222;color:white;font:16px Arial,sans-serif}main{max-width:850px;margin:auto;padding:20px}header{display:flex;align-items:center;gap:16px}header img{width:110px;max-width:30%}h1{font-size:23px}section{background:#142238;padding:16px;border-radius:12px;margin:16px 0}p{line-height:1.5;color:#b9c9de}select,button{font:inherit;color:white;background:#20334e;border:1px solid #456080;padding:12px;border-radius:10px;margin:5px 0}select,button.big{width:100%}button:disabled{opacity:.45}#start{background:#b91e32}#stop{background:#bb222f}canvas{width:100%;aspect-ratio:16/9;background:black;border-radius:10px}#flag{display:inline-block;padding:8px 12px;background:#344861;border-radius:7px;font-weight:800}#flag.on{background:#c71e32}a{color:#8cbfff}[hidden]{display:none!important}</style></head><body><main><header><img src="logo.png" alt="ИОА ТВ"><h1>Студия прямого эфира</h1></header><p id="access">Проверка доступа…</p><section id="panel" hidden><label for="channel">Телеканал</label><select id="channel"><option value="ioa-1">ИОА 1</option><option value="ioa-24">ИОА 24</option><option value="ioa-sport">ИОА СПОРТ</option><option value="kotovo-tv">КОТОВО ТВ</option></select><label for="facing">Камера</label><select id="facing"><option value="environment">Задняя</option><option value="user">Передняя</option></select><canvas id="preview" width="1280" height="720"></canvas><video id="camera" muted playsinline hidden></video><p><span id="flag">НЕ В ЭФИРЕ</span></p><button id="prepare" class="big">Включить предпросмотр</button><button id="start" class="big" disabled>Выйти в прямой эфир</button><button id="mic" disabled>Выключить микрофон</button><button id="stop" class="big" disabled>Завершить эфир и выключить камеру</button><p id="status">Камера выключена.</p><p>Экспериментальный WebRTC: до шести зрителей. Видео не записывается на сервер. Для установления прямого соединения используется STUN; участники соединения могут видеть сетевые адреса друг друга. Без TURN некоторые сети не смогут подключиться. Не снимай людей без их согласия. Держи страницу открытой.</p></section><p><a href="hls.html?v=5">Вернуться к ИОА ТВ</a></p></main><script src="live-common.js?v=1"></script><script>
+const $=id=>document.getElementById(id),call=IOALive.call,video=$("camera"),canvas=$("preview"),ctx=canvas.getContext("2d");
+let input=null,output=null,session=null,channel=null,raf=0,timer=0,busy=false,ticking=false,peers=new Map(),lastOK=0,watchdog=0;
+const names={"ioa-1":"ИОА 1","ioa-24":"ИОА 24","ioa-sport":"ИОА СПОРТ","kotovo-tv":"КОТОВО ТВ"};
+function status(t){$("status").textContent=t}
+function buttons(){$("prepare").disabled=busy||!!session||!!input;$("start").disabled=busy||!output||!!session;$("stop").disabled=busy||!input;$("mic").disabled=!input||busy;$("channel").disabled=busy||!!input;$("facing").disabled=busy||!!input}
+function draw(){
+ if(!input)return;ctx.fillStyle="#000";ctx.fillRect(0,0,1280,720);if(video.videoWidth&&video.videoHeight){const scale=Math.min(1280/video.videoWidth,720/video.videoHeight),w=video.videoWidth*scale,h=video.videoHeight*scale;ctx.drawImage(video,(1280-w)/2,(720-h)/2,w,h)}
+ const text=names[channel];ctx.font="bold 35px Arial";const w=Math.max(130,ctx.measureText(text).width+32);ctx.fillStyle="#154d9e";ctx.fillRect(1248-w,24,w,60);ctx.fillStyle="#fff";ctx.textBaseline="middle";ctx.fillText(text,1264-w,54);
+ if(session){ctx.fillStyle="#b9162c";ctx.fillRect(32,24,220,46);ctx.fillStyle="#fff";ctx.font="bold 24px Arial";ctx.fillText("ПРЯМОЙ ЭФИР",44,47)}
+ raf=requestAnimationFrame(draw)
+}
+function clearCamera(){cancelAnimationFrame(raf);clearTimeout(timer);clearInterval(watchdog);for(const p of peers.values())p.close();peers.clear();if(output)output.getTracks().forEach(t=>t.stop());if(input)input.getTracks().forEach(t=>t.stop());input=null;output=null;video.srcObject=null;ctx.fillStyle="#000";ctx.fillRect(0,0,1280,720);$("flag").textContent="НЕ В ЭФИРЕ";$("flag").className="";$("mic").textContent="Выключить микрофон";buttons()}
+async function end(message="Эфир завершён. Канал возвращается к программе."){
+ const old=session,ch=channel;session=null;clearCamera();status(message);if(old)try{await call("stop",ch,{session:old})}catch{status(message+" Сервер завершит сессию автоматически, если связь потеряна.")}
+}
+async function answerPeer(item,id,ch){
+ const p=IOALive.pc();peers.set(item.id,p);
+ try{await p.setRemoteDescription(item.offer);if(session!==id||!output)throw Error("Session ended");for(const track of output.getTracks())p.addTrack(track,output);const answer=await IOALive.gather(p,await p.createAnswer());if(session!==id)throw Error("Session ended");await call("answer",ch,{session:id,peer:item.id,answer});}
+ catch{p.close();if(peers.get(item.id)===p)peers.delete(item.id)}
+}
+async function tick(){
+ if(!session||ticking)return;const id=session,ch=channel;ticking=true;
+ try{const d=await call("tick",ch,{session:id});if(session!==id)return;lastOK=Date.now();const ids=new Set(d.peers.map(x=>x.id));for(const [key,p] of peers)if(!ids.has(key)){p.close();peers.delete(key)}
+ for(const item of d.peers)if(!peers.has(item.id)&&!item.answered)answerPeer(item,id,ch);
+ const n=[...peers.values()].filter(p=>p.connectionState==="connected").length;status("Прямой эфир • зрителей подключено: "+n+" из 6");
+ }catch(e){if(session===id&&(e.status===403||e.status===409))await end("Эфир остановлен сервером.");}
+ finally{ticking=false;if(session===id)timer=setTimeout(tick,2200)}
+}
+$("prepare").onclick=async()=>{if(busy||input)return;busy=true;buttons();channel=$("channel").value;try{
+ if(!navigator.mediaDevices?.getUserMedia||!canvas.captureStream||!window.RTCPeerConnection)throw Error("Браузер не поддерживает прямой эфир.");
+ input=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:$("facing").value},width:{ideal:1280},height:{ideal:720}},audio:true});video.srcObject=input;await video.play();draw();output=canvas.captureStream(25);for(const t of input.getAudioTracks())output.addTrack(t);
+ for(const t of input.getTracks())t.addEventListener("ended",()=>end("Камера или микрофон отключены."));
+ status("Предпросмотр готов. Зрители пока ничего не видят.");
+ }catch(e){clearCamera();status(e.message||"Не удалось открыть камеру.")}finally{busy=false;buttons()}};
+$("start").onclick=async()=>{if(busy||session||!output)return;if(!confirm("Начать передачу камеры и звука одобренным зрителям?"))return;busy=true;buttons();try{const d=await call("start",channel);session=d.session;lastOK=Date.now();$("flag").textContent="ПРЯМОЙ ЭФИР";$("flag").className="on";watchdog=setInterval(()=>{if(session&&Date.now()-lastOK>15000)end("Связь со студией потеряна. Камера отключена.")},1000);tick()}catch(e){status(e.message)}finally{busy=false;buttons()}};
+$("mic").onclick=()=>{if(!input)return;const tracks=input.getAudioTracks();const enable=!tracks.some(t=>t.enabled);tracks.forEach(t=>t.enabled=enable);$("mic").textContent=enable?"Выключить микрофон":"Включить микрофон"};
+$("stop").onclick=()=>end();
+document.addEventListener("visibilitychange",()=>{if(document.hidden&&input)end("Студия свёрнута. Камера выключена.")});
+window.addEventListener("pagehide",()=>{session=null;clearCamera()});
+(async()=>{try{const d=await call("peek",$("channel").value);if(!d.admin)throw Error("Студия доступна только администратору.");$("panel").hidden=false;$("access").textContent="Доступ администратора подтверждён.";buttons()}catch(e){$("access").textContent=e.message}})();
+</script></body></html>
