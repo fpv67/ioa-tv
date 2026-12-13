@@ -96,3 +96,18 @@ html.ioa-glass :is(#screen:fullscreen,#screen:-webkit-full-screen){border-radius
 @media(max-width:600px){html.ioa-glass :is(section,.panel,.settings,.toolbar,.tile){border-radius:25px;-webkit-backdrop-filter:blur(12px) saturate(145%);backdrop-filter:blur(12px) saturate(145%)}html.ioa-glass #channels button{min-height:68px;border-radius:23px}html.ioa-glass .quicklinks a{font-size:12px;padding:10px 6px}}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){html.ioa-glass{--glass-surface:linear-gradient(145deg,#243e60,#142740);--glass-control:linear-gradient(145deg,#3d5879,#203653)}html.ioa-glass #screenControls{background:#142238ed}}
 @media(prefers-reduced-motion:reduce){html.ioa-glass :is(button,.quicklinks a,.watch):active{transform:none}}
+
+/* Preserve the original IOA logo; crop out only its white image background.
+   Source: 1536x1024, artwork x~62..1474, y~147..878. */
+header img[src="logo.png"],#gate img[src="logo.png"]{
+  display:block;
+  height:auto;
+  aspect-ratio:1536/730;
+  object-fit:cover;
+  object-position:center;
+  background:transparent;
+  border:0;
+  border-radius:0;
+  clip-path:inset(.5% 4.2% .5% 4.2% round 9.4% / 20%);
+}
+#gate img[src="logo.png"]{margin-inline:auto}
