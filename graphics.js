@@ -1,7 +1,7 @@
 (()=>{"use strict";
 const base="https://agieintrzlcsbfatesoa.supabase.co",key="sb_publishable_450UwCTaOSLivHHc3jSr1A_YAXRexwF";
 const brands={"ioa-1":["ИОА","1","#1d5cba","#ca243b"],"ioa-24":["ИОА","24","#123c77","#bc1d35"],"ioa-sport":["ИОА","СПОРТ","#153c62","#16834e"],"kotovo-tv":["КОТОВО","ТВ","#7b4511","#d27d18"]};
-const defaults={logo:false,clock:true,ticker:"",urgent:"",urgentUntil:null};
+const defaults={logo:false,clock:true,ticker:"",urgent:"",urgentUntil:null,technicalUntil:null};
 async function request(channel,update){
  const token=localStorage.getItem("ioa-device");if(!token)throw Error("Нет доступа");
  const r=await fetch(base+"/functions/v1/ioa-graphics?channel="+encodeURIComponent(channel),{method:update?"POST":"GET",headers:{apikey:key,"x-ioa-device":token,"Content-Type":"application/json"},body:update?JSON.stringify(update):undefined,cache:"no-store",signal:AbortSignal.timeout(8000)});
@@ -19,7 +19,7 @@ function mount(screen,video){
  function paint(){const d=settings,b=brands[channel];root.hidden=!channel;if(!channel)return;bug.hidden=!d.logo||!b;if(b){bug.children[0].textContent=b[0];bug.children[1].textContent=b[1];bug.children[0].style.background=b[2];bug.children[1].style.background=b[3]}clock.hidden=!d.clock;clock.textContent=new Date(Date.now()+serverOffset).toLocaleTimeString("ru-RU",{timeZone:"Europe/Moscow",hour:"2-digit",minute:"2-digit",second:"2-digit"});ticker.hidden=!d.ticker;root.classList.toggle("no-ticker",ticker.hidden);if(tickerText.textContent!==d.ticker){tickerText.textContent=d.ticker;tickerText.style.setProperty("--speed",Math.max(12,Math.min(110,8+d.ticker.length*.22))+"s")}const visible=!!d.urgent&&Date.parse(d.urgentUntil)>Date.now()+serverOffset;urgent.hidden=!visible;urgent.lastElementChild.textContent=visible?d.urgent:"";size()}
  async function refresh(){if(!channel||busy)return;busy=true;const g=generation,ch=channel;try{const d=await request(ch);if(g!==generation)return;settings={...defaults,...d};if(Number.isFinite(d.serverTime))serverOffset=d.serverTime-Date.now();last=Date.now();paint()}catch(e){if(g===generation&&(e.status===403||Date.now()-last>16000)){settings={...defaults,clock:false};paint()}}finally{busy=false;if(g!==generation&&channel)refresh()}}
  const timer=setInterval(()=>{paint();if(channel&&Date.now()-last>=5000)refresh()},1000);
- return {select(ch){if(ch===channel)return;generation++;channel=brands[ch]?ch:null;settings={...defaults,clock:false};last=0;serverOffset=0;paint();if(channel)refresh()},clear(){generation++;channel=null;settings={...defaults};paint()},destroy(){clearInterval(timer);root.remove()}};
+ return {technicalUntil(){const end=Date.parse(settings.technicalUntil);return channel&&Date.now()-last<=16000&&end>Date.now()+serverOffset?end:0},select(ch){if(ch===channel)return;generation++;channel=brands[ch]?ch:null;settings={...defaults,clock:false};last=0;serverOffset=0;paint();if(channel)refresh()},clear(){generation++;channel=null;settings={...defaults};paint()},destroy(){clearInterval(timer);root.remove()}};
 }
 window.IOAGraphics={request,mount,brands,defaults};
 })();
