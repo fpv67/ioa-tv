@@ -1,0 +1,42 @@
+/* Shared optional glass appearance. The original layout remains intact when off. */
+html{color-scheme:dark}
+.ioa-theme-bar{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin:0 0 12px}
+button.ioa-theme-toggle{display:inline-flex;align-items:center;justify-content:space-between;gap:10px;width:auto;max-width:100%;min-height:44px;padding:7px 12px;margin:0;font:600 13px system-ui,sans-serif;border-radius:999px;color:#edf5ff;cursor:pointer;background:#20334e;border:1px solid #456080}
+.ioa-theme-toggle .ioa-switch{display:inline-flex;align-items:center;flex:0 0 40px;width:40px;height:23px;padding:3px;background:#526176;border-radius:99px;box-shadow:inset 0 1px 4px #0004}
+.ioa-theme-toggle .ioa-switch::after{content:"";width:17px;height:17px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0004;transform:translateX(0);transition:transform .18s ease}
+.ioa-theme-toggle[aria-checked=true] .ioa-switch{background:#397fe2}
+.ioa-theme-toggle[aria-checked=true] .ioa-switch::after{transform:translateX(17px)}
+.ioa-theme-toggle:focus-visible{outline:3px solid #c2e2ff;outline-offset:3px}
+html.ioa-embedded .ioa-theme-bar{display:none}
+html.ioa-glass{--glass-surface:linear-gradient(145deg,#b6d5ff23,#6c8cc713 48%,#172b4b60);--glass-control:linear-gradient(165deg,#c7e0ff2c,#759ad31a 48%,#162b4d80);--glass-border:#d3e7ff42;--glass-shadow:0 10px 28px #0003,inset 0 1px 0 #edf5ff35,inset 0 -1px 0 #8eb8ff12;background:#091222}
+html.ioa-glass body{background:radial-gradient(ellipse at 8% 0%,#396ea34d 0,transparent 43%),radial-gradient(ellipse at 92% 24%,#4277b647 0,transparent 37%),radial-gradient(ellipse at 14% 85%,#7359b12d 0,transparent 40%),linear-gradient(145deg,#081021,#0d1e37 50%,#091222);background-repeat:no-repeat;min-height:100dvh;color:#f1f7ff}
+html.ioa-glass.ioa-embedded body{background:transparent;min-height:0}
+html.ioa-glass.ioa-embedded{background:transparent}
+html.ioa-glass :is(section,.panel,.settings,.stats-cell,.toolbar,.tile,#viewerAlerts p,.quicklinks a,.watch){background:var(--glass-surface);border:1px solid var(--glass-border);border-radius:23px;box-shadow:var(--glass-shadow)}
+html.ioa-glass :is(section,.panel,.settings,.toolbar,.tile,#viewerAlerts p){-webkit-backdrop-filter:blur(18px) saturate(145%);backdrop-filter:blur(18px) saturate(145%)}
+html.ioa-glass .settings section{background:transparent;box-shadow:none;border:0;-webkit-backdrop-filter:none;backdrop-filter:none}
+html.ioa-glass .panel .stats-cell{background:#d9edff0b;border-radius:16px;box-shadow:inset 0 1px 0 #fff1}
+html.ioa-glass :is(button,input:not([type=checkbox]):not([type=radio]),textarea,select){color:#f4f8ff;background:var(--glass-control);border:1px solid var(--glass-border);border-radius:16px;box-shadow:0 3px 12px #0002,inset 0 1px 0 #eaf6ff36}
+html.ioa-glass :is(button,.quicklinks a,.watch){transition:background .18s,border-color .18s,box-shadow .18s}
+html.ioa-glass :is(button:not(:disabled),.quicklinks a,.watch):hover{border-color:#e5f3ff80;background:linear-gradient(150deg,#c2e1ff38,#7198d429)}
+html.ioa-glass :is(button.active,button[aria-pressed=true],.ch.active){background:linear-gradient(145deg,#6bbdff52,#3377d442 45%,#142d5750);border-color:#acd6ffb0;box-shadow:0 0 0 2px #70b7ff29,0 8px 20px #0002,inset 0 1px 0 #f0f8ff72}
+html.ioa-glass :is(button.primary,.watch,#epgLink){background:linear-gradient(160deg,#4d9aeeaa,#2259abbd);border:1px solid #a3d6ff73;box-shadow:0 4px 20px #143e7844,inset 0 1px 0 #e5f4ff66}
+html.ioa-glass :is(button.red,button.danger,#start,#stop,.tile.live,.nav button[data-mode=live][aria-pressed=true]){background:linear-gradient(150deg,#f06b7b99,#a21e39aa);border-color:#ffc0c970;color:white}
+html.ioa-glass button:disabled{opacity:.42;cursor:default}
+html.ioa-glass :is(p,small,#screenStatus){color:#d5e2f4}
+html.ioa-glass select option{background:#142238;color:#f3f7ff}
+html.ioa-glass :is(input,textarea)::placeholder{color:#bed1e5}
+html.ioa-glass :is(input[type=checkbox],input[type=radio]){accent-color:#67a8ff}
+html.ioa-glass :is(#screen,canvas,#monitor,#gameFrame){border-radius:20px;box-shadow:0 10px 28px #0005}
+html.ioa-glass #screen{background:#000}
+html.ioa-glass #screen video{background:#000}
+html.ioa-glass :is(#screen:fullscreen,#screen:-webkit-full-screen){border-radius:0;box-shadow:none}
+html.ioa-glass #screenControls{background:linear-gradient(0deg,#061221e8,#152c4d70);border:1px solid #d3e7ff35;border-radius:23px;margin:8px;-webkit-backdrop-filter:blur(20px) saturate(150%);backdrop-filter:blur(20px) saturate(150%)}
+html.ioa-glass #screenControls button{background:#d8e9ff23;border-color:#dceeff50;border-radius:999px}
+html.ioa-glass #connection{background:#693821dc;border:1px solid #ffc9a14d;color:#fff0d7}
+html.ioa-glass .item.live{background:#26877936;border:1px solid #8be4cf40;border-radius:15px}
+html.ioa-glass .progress{background:#d3e7ff22}
+html.ioa-glass button.ioa-theme-toggle{border-radius:999px}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){html.ioa-glass{--glass-surface:linear-gradient(145deg,#233e5d,#13243e);--glass-control:linear-gradient(145deg,#385574,#1b3150)}}
+@media(max-width:600px){html.ioa-glass :is(section,.panel,.settings,.tile){border-radius:19px}html.ioa-glass :is(section,.panel,.settings,.tile,.toolbar){-webkit-backdrop-filter:blur(12px) saturate(125%);backdrop-filter:blur(12px) saturate(125%)}}
+@media(prefers-reduced-motion:reduce){html.ioa-glass :is(button,.quicklinks a,.watch),.ioa-theme-toggle .ioa-switch::after{transition:none}}
