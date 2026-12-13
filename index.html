@@ -6,7 +6,7 @@ const names=['ИОА 1','ИОА 24','ИОА СПОРТ','КОТОВО ТВ'],col
 const channelIds=["ioa-1","ioa-24","ioa-sport","kotovo-tv"];const gfx=window.IOAGraphics?.mount($("screen"),v);
 const privateFiles=channelIds.map(x=>x+".mp4");
 const desiredChannel=new URLSearchParams(location.search).get("channel");if(channelIds.includes(desiredChannel))active=channelIds.indexOf(desiredChannel);else try{const saved=Number(localStorage.getItem("ioa-last-channel"));if(Number.isInteger(saved)&&saved>=0&&saved<4)active=saved}catch{}
-let hls=null,liveViewer=null,hlsBatch=null,pollRun=0,legacyNext=0;
+let hls=null,liveViewer=null,hlsBatch=null,pollRun=0,legacyNext=0,liveRetry=0;
 function status(message,kind=""){$("status").textContent=message;$("status").className=kind;appShell?.status(message)}
 function clearLive(){const x=liveViewer;liveViewer=null;if(!x)return;x.pc.close();window.IOALive?.call("leave",x.channel,{session:x.session,peer:x.id}).catch(()=>{})}
 function hlsUrl(action,channel,id){const u=new URL(base+"/functions/v1/ioa-hls");u.searchParams.set("action",action);u.searchParams.set("channel",channel);if(id)u.searchParams.set("batch",id);return u.href}
@@ -51,14 +51,14 @@ function startHls(channel,id,g){
 }
 async function viewLive(session,channel,g){
  let x=liveViewer;
- if(x&&(x.session!==session||x.channel!==channel||["failed","closed"].includes(x.pc.connectionState)||(Date.now()-x.started>24000&&x.pc.connectionState!=="connected"))){resetPlayer();x=null}
+ if(x&&(x.session!==session||x.channel!==channel||["failed","closed"].includes(x.pc.connectionState)||(Date.now()-x.started>35000&&x.pc.connectionState!=="connected"))){if(x.session===session&&x.channel===channel)liveRetry++;else liveRetry=0;resetPlayer();x=null}
  if(!x){
   resetPlayer();videoMode="live";$("program").textContent="Сейчас — прямой эфир. После завершения вернётся телепрограмма.";
   if(!window.RTCPeerConnection||!window.IOALive){status("Этот браузер не поддерживает прямой эфир.");return}
   const pc=IOALive.pc();x={session,channel,id:crypto.randomUUID(),pc,started:Date.now(),joined:false};liveViewer=x;
   const stream=new MediaStream();v.srcObject=stream;pc.ontrack=e=>{if(liveViewer!==x||g!==generation)return;if(!stream.getTracks().some(t=>t.id===e.track.id))stream.addTrack(e.track);ensurePlaying()};
   pc.addTransceiver("video",{direction:"recvonly"});pc.addTransceiver("audio",{direction:"recvonly"});
-  status("Подключаемся к прямому эфиру…","camera");
+  status(liveRetry?"Повторное подключение. Проверь, что студия открыта, а устройства в одной Wi-Fi сети.":"Подключаемся к прямому эфиру…","camera");
   const offer=await IOALive.gather(pc,await pc.createOffer());if(g!==generation||liveViewer!==x)return;
   await IOALive.call("join",channel,{session,peer:x.id,offer});if(g!==generation||liveViewer!==x){IOALive.call("leave",channel,{session,peer:x.id}).catch(()=>{});return}x.joined=true;
  }
@@ -66,7 +66,7 @@ async function viewLive(session,channel,g){
  const d=await IOALive.call("watch",channel,{session,peer:x.id});if(g!==generation||liveViewer!==x)return;
  if(d.answer&&!x.pc.remoteDescription)await x.pc.setRemoteDescription(d.answer);
  if(g!==generation||liveViewer!==x)return;
- status(x.pc.connectionState==="connected"?"● ПРЯМОЙ ЭФИР":"Подключаемся к прямому эфиру…","camera");
+ if(x.pc.connectionState==="connected"){liveRetry=0;status(v.readyState>=2&&!v.paused?"● ПРЯМОЙ ЭФИР":"Соединение установлено. Ожидаем изображение…","camera");ensurePlaying()}else status(liveRetry?"Повторяем соединение. Возможно, сеть или VPN мешают прямому эфиру.":d.answer?"Ответ студии получен. Соединяем устройства…":"Ожидаем ответ студии камеры…","camera");
 }
 function showProgram(d){
  const p=d.program||[],i=d.current||0;if(!p.length){$("program").textContent="Сейчас в эфире";return}
@@ -80,7 +80,7 @@ async function loadVideo(i,g){
   if(window.IOALive){live=await IOALive.call("peek",channel)}
   if(!allowed||g!==generation)return;
   if(live?.session){await viewLive(live.session,channel,g);return}
-  if(liveViewer||videoMode==="live")resetPlayer();
+  if(liveViewer||videoMode==="live"){resetPlayer();liveRetry=0}
   const r=await fetch(hlsUrl("state",channel),{headers:{apikey:key,"x-ioa-device":token},cache:"no-store",signal:AbortSignal.timeout(10000)});
   if(!allowed||g!==generation)return;
   if(r.status===403){lock();$("message").textContent="Доступ не одобрен или отозван.";return}
@@ -94,7 +94,7 @@ async function loadVideo(i,g){
  }catch(e){
   if(!allowed||g!==generation)return;
   if(e.status===403){lock();$("message").textContent="Доступ не одобрен или отозван.";return}
-  resetPlayer();status("Соединение с эфиром прервано. Повторяем подключение…");
+  const wasLive=!!liveViewer||videoMode==="live";resetPlayer();if(wasLive){liveRetry++;status("Прямой эфир: "+(e.message||"ошибка связи")+". Повторяем подключение…","camera")}else status("Соединение с эфиром прервано. Повторяем подключение…");
  }finally{if(allowed&&g===generation&&run===pollRun)refreshTimer=setTimeout(()=>loadVideo(i,g),3500)}
 }
 function updateClock(d,sent,received){
@@ -118,7 +118,7 @@ function sync(force=false){
  else if(Math.abs(delta)>0.12)v.playbackRate=delta>0?1.08:0.92;
  else v.playbackRate=1;
 }
-function choose(i,focus=false){if(!allowed||!Number.isInteger(i)||i<0||i>3)return;active=i;$("epgLink").href="epg.html?channel="+encodeURIComponent(channelIds[i]);gfx?.select(channelIds[i]);$('channels').innerHTML='';names.forEach((n,j)=>{let b=document.createElement('button'),l=document.createElement('div'),s=document.createElement('span'),a=document.createElement('b');l.className='logo';s.textContent=n.split(' ')[0];a.textContent=n.split(' ')[1];a.style.background=colors[j];l.append(s,a);b.append(l);b.className=j===i?'active':'';b.setAttribute('aria-pressed',String(j===i));b.setAttribute('aria-label',String(j+1)+' — '+n);let num=document.createElement('small');num.textContent='Канал '+(j+1);b.append(num);b.onclick=()=>choose(j,true);$('channels').append(b)});$('name').textContent=names[i];$('program').textContent='Проверяем эфир…';status('Подключаемся…');appShell?.channel(i,focus);stopVideo();loadVideo(i,++generation)}function lock(){generation++;allowed=false;appShell?.release();alertPanel?.clear();gfx?.clear();stopVideo();$('tv').hidden=true;$('gate').hidden=false}async function check(){if(!token||busy)return;busy=true;try{let s=await rpc('check_device',{p_token:token});if(s==='approved'){if(!allowed){allowed=true;$('gate').hidden=true;$('tv').hidden=false;choose(active);alertPanel?.render();alertPanel?.poll()}}else{if(allowed)lock();$('request').hidden=!!s;$('message').textContent=s?'Статус: '+s+'. Доступ пока не одобрен.':'Введи имя и отправь заявку.'}}catch(e){if(allowed)lock();$('message').textContent='Не удалось проверить доступ. '+e.message}finally{busy=false}}$('request').onsubmit=async e=>{e.preventDefault();if(!token||busy)return;busy=true;try{await rpc('request_device',{p_name:$('member').value.trim(),p_token:token});$('request').hidden=true;$('message').textContent='Заявка отправлена. Ожидай одобрения.'}catch(e){$('message').textContent='Ошибка отправки: '+e.message}finally{busy=false}check()};$('retry').onclick=check;$('sound').onclick=()=>{if(allowed){v.muted=!v.muted;$('sound').textContent=v.muted?'Включить звук':'Выключить звук';$('screenSound').textContent=v.muted?'Включить звук':'Выключить звук';sync(true);ensurePlaying()}};
+function choose(i,focus=false){if(!allowed||!Number.isInteger(i)||i<0||i>3)return;active=i;liveRetry=0;$("epgLink").href="epg.html?channel="+encodeURIComponent(channelIds[i]);gfx?.select(channelIds[i]);$('channels').innerHTML='';names.forEach((n,j)=>{let b=document.createElement('button'),l=document.createElement('div'),s=document.createElement('span'),a=document.createElement('b');l.className='logo';s.textContent=n.split(' ')[0];a.textContent=n.split(' ')[1];a.style.background=colors[j];l.append(s,a);b.append(l);b.className=j===i?'active':'';b.setAttribute('aria-pressed',String(j===i));b.setAttribute('aria-label',String(j+1)+' — '+n);let num=document.createElement('small');num.textContent='Канал '+(j+1);b.append(num);b.onclick=()=>choose(j,true);$('channels').append(b)});$('name').textContent=names[i];$('program').textContent='Проверяем эфир…';status('Подключаемся…');appShell?.channel(i,focus);stopVideo();loadVideo(i,++generation)}function lock(){generation++;allowed=false;appShell?.release();alertPanel?.clear();gfx?.clear();stopVideo();$('tv').hidden=true;$('gate').hidden=false}async function check(){if(!token||busy)return;busy=true;try{let s=await rpc('check_device',{p_token:token});if(s==='approved'){if(!allowed){allowed=true;$('gate').hidden=true;$('tv').hidden=false;choose(active);alertPanel?.render();alertPanel?.poll()}}else{if(allowed)lock();$('request').hidden=!!s;$('message').textContent=s?'Статус: '+s+'. Доступ пока не одобрен.':'Введи имя и отправь заявку.'}}catch(e){if(allowed)lock();$('message').textContent='Не удалось проверить доступ. '+e.message}finally{busy=false}}$('request').onsubmit=async e=>{e.preventDefault();if(!token||busy)return;busy=true;try{await rpc('request_device',{p_name:$('member').value.trim(),p_token:token});$('request').hidden=true;$('message').textContent='Заявка отправлена. Ожидай одобрения.'}catch(e){$('message').textContent='Ошибка отправки: '+e.message}finally{busy=false}check()};$('retry').onclick=check;$('sound').onclick=()=>{if(allowed){v.muted=!v.muted;$('sound').textContent=v.muted?'Включить звук':'Выключить звук';$('screenSound').textContent=v.muted?'Включить звук':'Выключить звук';sync(true);ensurePlaying()}};
 $('full').onclick=async()=>{if(!allowed)return;try{if(document.fullscreenElement)await document.exitFullscreen();else if($('screen').requestFullscreen)await $('screen').requestFullscreen();else $('status').textContent='Полноэкранный режим не поддерживается этим браузером.'}catch{$('status').textContent='Не удалось открыть полноэкранный режим.'}};
 $('settingsLink').onclick=()=>{$('settings').open=true};$('screenSound').onclick=()=>$('sound').click();$('resume').onclick=()=>{sync(true);ensurePlaying()};
 v.onloadedmetadata=()=>{sync(true);ensurePlaying()};
