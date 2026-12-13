@@ -59,8 +59,8 @@ async function checkFile(file){const p=document.createElement("video"),u=URL.cre
 let pending=null;
 const channelIntros={"ioa-1":["IOA_1_horizon.mp4","Заставка ИОА 1"],"ioa-24":["IOA_24_news_v2.mp4","Заставка ИОА 24"],"ioa-sport":["IOA_SPORT_intro.mp4","Заставка ИОА СПОРТ"],"kotovo-tv":["KOTOVO_TV_extended.mp4","Заставка КОТОВО ТВ"]};
 const BUILTIN_INTRO="builtin-intro";
-const introSeconds={"ioa-1":10,"ioa-24":10,"ioa-sport":10,"kotovo-tv":14};
-function savedIntro(){const entry=channelIntros[$("channel").value];return entry?media.find(m=>m.kind==="intro"&&m.title===entry[1]):null}
+const introSeconds={"ioa-1":10,"ioa-24":10,"ioa-sport":10,"kotovo-tv":10};
+function savedIntro(){const entry=channelIntros[$("channel").value];return entry?media.find(m=>m.kind==="intro"&&m.title===entry[1]&&($("channel").value!=="kotovo-tv"||Math.abs(Number(m.seconds)-10)<0.15)):null}
 function introExists(){return !!savedIntro()}
 function insertChoices(kind){const list=media.filter(m=>kind==="all"||m.kind===kind);const ch=$("channel").value,entry=channelIntros[ch];if(entry&&!savedIntro()&&(kind==="all"||kind==="intro"))list.unshift({batch:BUILTIN_INTRO,title:entry[1],kind:"intro",seconds:introSeconds[ch],builtin:true});return list}
 function hasInsertChoices(){return insertChoices("all").length>0}
@@ -75,12 +75,12 @@ async function api(action,channel,body=null,batch=null,index=null){
 async function quota(){try{const d=await api("usage",$("channel").value);$("space").value=Math.min(d.limit,d.used+d.reserved);$("quota").textContent="Занято: "+mb(d.used)+" · зарезервировано: "+mb(d.reserved)+" · доступно для новой загрузки: "+mb(Math.max(0,d.limit-d.used-d.reserved));}catch{$("quota").textContent="Не удалось проверить место."}}
 function buttons(){const locked=uploading||!!pending||scheduleBusy;$("publish").disabled=locked;$("importIntro").disabled=locked||introExists();$("autoQueue").disabled=locked||!media.length;$("clearQueue").disabled=locked||!queue.length;$("channel").disabled=locked;$("file").disabled=locked;$("folder").disabled=locked;$("mediaTitle").disabled=locked;$("mediaKind").disabled=locked;$("startMode").disabled=locked;$("startDate").disabled=locked;$("startTime").disabled=locked;$("startSchedule").disabled=locked||!queue.length||scheduleBusy;$("resumeUpload").hidden=!pending||uploading;$("discard").hidden=!pending||uploading;renderLibrary()}
 async function release(){if(ffmpeg){ffmpeg.terminate();ffmpeg=null}pending=null;buttons()}
-async function prepareMP4(file){
+async function prepareMP4(file,maxSeconds=null){
  if(!file||file.size>100*1024*1024||!file.name.toLowerCase().endsWith(".mp4"))throw Error("Выбери MP4 до 100 МБ.");
  await checkFile(file);result("Загрузка видеокодировщика…",true);const enc=await getEncoder();
  const listener=({progress})=>{$("progress").value=Math.max(0,Math.min(45,progress*45))};enc.on("progress",listener);
  try{await enc.writeFile("input.mp4",new Uint8Array(await file.arrayBuffer()));result("Кодируем видео на телефоне…",true);
- const rc=await enc.exec(["-i","input.mp4","-map","0:v:0","-map","0:a:0?","-c:v","libx264","-preset","ultrafast","-pix_fmt","yuv420p","-r","25","-g","100","-keyint_min","100","-sc_threshold","0","-b:v","650k","-maxrate","750k","-bufsize","1500k","-c:a","aac","-b:a","64k","-f","hls","-hls_time","4","-hls_list_size","0","-hls_flags","independent_segments","-hls_segment_filename","seg%04d.ts","stream.m3u8"],1800000);if(rc!==0)throw Error("Не удалось преобразовать видео.");
+ const rc=await enc.exec(["-i","input.mp4",...(maxSeconds===null?[]:["-t",String(maxSeconds)]),"-map","0:v:0","-map","0:a:0?","-c:v","libx264","-preset","ultrafast","-pix_fmt","yuv420p","-r","25","-g","100","-keyint_min","100","-sc_threshold","0","-b:v","650k","-maxrate","750k","-bufsize","1500k","-c:a","aac","-b:a","64k","-f","hls","-hls_time","4","-hls_list_size","0","-hls_flags","independent_segments","-hls_segment_filename","seg%04d.ts","stream.m3u8"],1800000);if(rc!==0)throw Error("Не удалось преобразовать видео.");
  const raw=await enc.readFile("stream.m3u8"),{ds,names}=parseList(new TextDecoder().decode(raw));
  const sizes=[];for(const name of names){const bytes=await enc.readFile(name);sizes.push(bytes.byteLength)}
  return {ds,sizes,read:async i=>new Blob([await enc.readFile(names[i])],{type:"video/mp2t"})};
@@ -111,7 +111,8 @@ async function executeUpload(prepare,builtin=false,insertIndex=null){
  if(uploading||scheduleBusy)return;uploading=true;buttons();$("progress").hidden=false;
  try{
   if(prepare){$("progress").value=0;const channel=$("channel").value;let files=Array.from($("folder").files),file=$("file").files[0];if(builtin){const [name,title]=channelIntros[channel];if(introExists())throw Error("Заставка уже есть в видеотеке.");result("Получаем фирменную заставку…",true);const resp=await fetch(new URL(name,location.href),{cache:"force-cache",signal:AbortSignal.timeout(30000)});if(!resp.ok)throw Error("Заставка не загрузилась.");const blob=await resp.blob();file=new File([blob],name,{type:"video/mp4"});files=[];$("mediaTitle").value=title;$("mediaKind").value="intro"}if(file&&files.length)throw Error("Выбери либо MP4, либо готовый HLS.");
-  const title=$("mediaTitle").value.trim()||file?.name.replace(/\.mp4$/i,"")||"Без названия";const kind=$("mediaKind").value;if(title.length>120)throw Error("Название слишком длинное.");const data=files.length?await prepareHLS(files):await prepareMP4(file);
+  const title=$("mediaTitle").value.trim()||file?.name.replace(/\.mp4$/i,"")||"Без названия";const kind=$("mediaKind").value;if(title.length>120)throw Error("Название слишком длинное.");const data=files.length?await prepareHLS(files):await prepareMP4(file,builtin&&channel==="kotovo-tv"?10:null);
+  if(builtin&&channel==="kotovo-tv"&&Math.abs(data.ds.reduce((a,b)=>a+b,0)-10)>0.15)throw Error("Длительность заставки должна составлять 10 секунд.");
   if(data.sizes.some(n=>n<376||n>6291456||n%188!==0))throw Error("Размер одного TS-фрагмента некорректен или превышает 6 МиБ.");
   pending={...data,channel,title,kind,batch:null,next:0,insertIndex:builtin&&Number.isInteger(insertIndex)?insertIndex:null};}
   await transfer()
