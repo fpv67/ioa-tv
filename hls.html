@@ -26,7 +26,7 @@ async function viewLive(session,ch,g){
   catch(e){if(liveViewer===x){stop();state("Не удалось подключиться к камере: "+e.message)}return}
  }
  if(!x.joined)return;
- try{const d=await IOALive.call("watch",ch,{session,peer:x.id});if(g!==generation||liveViewer!==x)return;if(d.answer&&!x.pc.remoteDescription)await x.pc.setRemoteDescription(d.answer);if(x.pc.connectionState==="connected"){state("● ПРЯМОЙ ЭФИР — камера",true)}else state("Подключение к прямому эфиру…")}
+ try{const d=await IOALive.call("watch",ch,{session,peer:x.id});if(g!==generation||liveViewer!==x)return;if(d.answer&&!x.pc.remoteDescription)await x.pc.setRemoteDescription(d.answer);if(x.pc.connectionState==="connected"){state("● ПРЯМОЙ ЭФИР",true)}else state("Подключение к прямому эфиру…")}
  catch(e){if(liveViewer===x){stop();state("Связь с прямым эфиром прервана. Повторяем подключение…")}}
 }
 
@@ -108,7 +108,7 @@ async function executeUpload(prepare){
 $("publish").onclick=()=>{executeUpload(true)};
 $("resumeUpload").onclick=()=>{if(pending)executeUpload(false)};
 $("discard").onclick=async()=>{if(confirm("Сбросить подготовку? Уже отправленные файлы останутся в хранилище; резерв истечёт через 24 часа.")){await release();result("Подготовка сброшена.");await quota()}};
-$("channel").onchange=()=>{generation++;gfx?.clear();stop();$("nowProgram").hidden=true;queue=[];media=[];pendingSchedule=null;$("startMode").value="now";setDefaultStart();renderLibrary();poll(true);if(!$("libraryPanel").hidden)loadLibrary()};$("connect").onclick=()=>{generation++;stop();poll(true)};$("sound").onclick=()=>{v.muted=!v.muted;$("sound").textContent=v.muted?"Включить звук":"Выключить звук";v.play().catch(()=>{})};$("full").onclick=()=>{if($("screen").requestFullscreen)$("screen").requestFullscreen().catch(()=>{})};v.onplaying=()=>state(liveViewer?"● ПРЯМОЙ ЭФИР — камера":"● В ЭФИРЕ — закрытый HLS",true);
+$("channel").onchange=()=>{generation++;gfx?.clear();stop();$("nowProgram").hidden=true;queue=[];media=[];pendingSchedule=null;$("startMode").value="now";setDefaultStart();renderLibrary();poll(true);if(!$("libraryPanel").hidden)loadLibrary()};$("connect").onclick=()=>{generation++;stop();poll(true)};$("sound").onclick=()=>{v.muted=!v.muted;$("sound").textContent=v.muted?"Включить звук":"Выключить звук";v.play().catch(()=>{})};$("full").onclick=()=>{if($("screen").requestFullscreen)$("screen").requestFullscreen().catch(()=>{})};v.onplaying=()=>state(liveViewer?"● ПРЯМОЙ ЭФИР":"● В ЭФИРЕ — закрытый HLS",true);
 
 let media=[],queue=[],scheduleBusy=false,libraryGeneration=0,pendingSchedule=null;
 const kindNames={show:"Передача",ad:"Реклама",intro:"Заставка"};
