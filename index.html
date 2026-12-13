@@ -53,7 +53,7 @@ async function viewLive(session,channel,g){
  let x=liveViewer;
  if(x&&(x.session!==session||x.channel!==channel||["failed","closed"].includes(x.pc.connectionState)||(Date.now()-x.started>24000&&x.pc.connectionState!=="connected"))){resetPlayer();x=null}
  if(!x){
-  resetPlayer();videoMode="live";$("program").textContent="Сейчас — прямой эфир с камеры. После завершения вернётся телепрограмма.";
+  resetPlayer();videoMode="live";$("program").textContent="Сейчас — прямой эфир. После завершения вернётся телепрограмма.";
   if(!window.RTCPeerConnection||!window.IOALive){status("Этот браузер не поддерживает прямой эфир.");return}
   const pc=IOALive.pc();x={session,channel,id:crypto.randomUUID(),pc,started:Date.now(),joined:false};liveViewer=x;
   const stream=new MediaStream();v.srcObject=stream;pc.ontrack=e=>{if(liveViewer!==x||g!==generation)return;if(!stream.getTracks().some(t=>t.id===e.track.id))stream.addTrack(e.track);ensurePlaying()};
@@ -66,7 +66,7 @@ async function viewLive(session,channel,g){
  const d=await IOALive.call("watch",channel,{session,peer:x.id});if(g!==generation||liveViewer!==x)return;
  if(d.answer&&!x.pc.remoteDescription)await x.pc.setRemoteDescription(d.answer);
  if(g!==generation||liveViewer!==x)return;
- status(x.pc.connectionState==="connected"?"● ПРЯМОЙ ЭФИР — камера":"Подключаемся к прямому эфиру…","camera");
+ status(x.pc.connectionState==="connected"?"● ПРЯМОЙ ЭФИР":"Подключаемся к прямому эфиру…","camera");
 }
 function showProgram(d){
  const p=d.program||[],i=d.current||0;if(!p.length){$("program").textContent="Сейчас в эфире";return}
@@ -122,7 +122,7 @@ function choose(i){if(!allowed)return;active=i;$("epgLink").href="epg.html?chann
 $('full').onclick=async()=>{if(!allowed)return;try{if(document.fullscreenElement)await document.exitFullscreen();else if($('screen').requestFullscreen)await $('screen').requestFullscreen();else $('status').textContent='Полноэкранный режим не поддерживается этим браузером.'}catch{$('status').textContent='Не удалось открыть полноэкранный режим.'}};
 $('resume').onclick=()=>{sync(true);ensurePlaying()};
 v.onloadedmetadata=()=>{sync(true);ensurePlaying()};
-v.onplaying=()=>{$('resume').hidden=true;if(videoMode==='hls')status('● В ЭФИРЕ','onair');else if(videoMode==='live')status('● ПРЯМОЙ ЭФИР — камера','camera');sync()};
+v.onplaying=()=>{$('resume').hidden=true;if(videoMode==='hls')status('● В ЭФИРЕ','onair');else if(videoMode==='live')status('● ПРЯМОЙ ЭФИР','camera');sync()};
 v.onpause=()=>{if(allowed&&videoMode&&!document.hidden){sync(true);ensurePlaying()}};
 v.onerror=()=>{if(videoMode)status('Видео недоступно. Проверяем соединение…')};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){sync(true);ensurePlaying()}});
