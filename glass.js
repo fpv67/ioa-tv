@@ -17,5 +17,18 @@ const label=document.createElement("span");label.textContent="Жидкое ст�
 const sw=document.createElement("span");sw.className="ioa-switch";sw.setAttribute("aria-hidden","true");
 button.append(label,sw);bar.append(button);main.prepend(bar);button.addEventListener("click",()=>set(!enabled));apply(enabled)}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",mount,{once:true});else mount();
+// A restrained moving specular reflection, only on the control under the pointer.
+let lit=null;
+function clearLight(){if(lit){lit.style.removeProperty("--ioa-light-x");lit.style.removeProperty("--ioa-light-y");lit=null}}
+document.addEventListener("pointermove",e=>{
+ if(!enabled||e.pointerType==="touch"||window.matchMedia?.("(prefers-reduced-motion: reduce)").matches){clearLight();return}
+ const el=e.target?.closest?.("button:not(:disabled),.quicklinks a,.watch");
+ if(!el){clearLight();return}
+ if(lit!==el){clearLight();lit=el}
+ const r=el.getBoundingClientRect();if(!r.width||!r.height)return;
+ el.style.setProperty("--ioa-light-x",Math.max(0,Math.min(100,(e.clientX-r.left)/r.width*100)).toFixed(0)+"%");
+ el.style.setProperty("--ioa-light-y",Math.max(0,Math.min(100,(e.clientY-r.top)/r.height*100)).toFixed(0)+"%");
+},{passive:true});
+window.addEventListener("blur",clearLight);
 window.IOATheme={set,enabled:()=>enabled};
 })();
